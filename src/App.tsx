@@ -1,32 +1,60 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { CabineCameraLivre } from './components/CabineCameraLivre';
-import { montarTirinha } from './utils/stripLayout';
+import { SeletorMolduras } from './components/SeletorMolduras';
+import { MOLDURAS, montarTirinha, type MolduraOption } from './utils/stripLayout';
 import { supabase } from './lib/supabase';
 
 interface ConfirmacaoState {
+  fotos: [string, string, string];
   previewUrl: string;
   blob: Blob;
 }
 
-const MOLDURA_URL = (import.meta.env.VITE_MOLDURA_URL as string | undefined) || undefined;
-
 export default function App() {
+  const [molduraId, setMolduraId] = useState<string>(MOLDURAS[0].id);
   const [confirmacao, setConfirmacao] = useState<ConfirmacaoState | null>(null);
   const [montando, setMontando] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [mensagem, setMensagem] = useState<string | null>(null);
 
-  async function handleFotosCompletas(fotos: [string, string, string]) {
-    setMensagem(null);
+  // Evita que um clique rápido/lento sobrescreva a seleção mais recente
+  const renderSeqRef = useRef(0);
+
+  const molduraAtual = MOLDURAS.find((m) => m.id === molduraId) ?? MOLDURAS[0];
+
+  async function renderizarComMoldura(
+    fotos: [string, string, string],
+    moldura: MolduraOption
+  ) {
+    const seq = ++renderSeqRef.current;
     setMontando(true);
+    setMensagem(null);
+
     try {
-      const resultado = await montarTirinha(fotos, MOLDURA_URL);
-      setConfirmacao(resultado);
+      const resultado = await montarTirinha(fotos, moldura.url);
+      if (seq !== renderSeqRef.current) return;
+      setConfirmacao({ fotos, ...resultado });
     } catch (err) {
+      if (seq !== renderSeqRef.current) return;
       console.error(err);
       setMensagem('Erro ao montar a moldura.');
     } finally {
-      setMontando(false);
+      if (seq === renderSeqRef.current) {
+        setMontando(false);
+      }
+    }
+  }
+
+  async function handleFotosCompletas(fotos: [string, string, string]) {
+    await renderizarComMoldura(fotos, molduraAtual);
+  }
+
+  async function handleSelecionarMoldura(moldura: MolduraOption) {
+    if (moldura.id === molduraId && confirmacao) return;
+    setMolduraId(moldura.id);
+
+    if (confirmacao) {
+      await renderizarComMoldura(confirmacao.fotos, moldura);
     }
   }
 
@@ -78,11 +106,24 @@ export default function App() {
       {montando && <p>Montando moldura 50×150 mm...</p>}
 
       {!confirmacao && !montando && (
-        <CabineCameraLivre onComplete={(fotos) => void handleFotosCompletas(fotos)} />
+        <div style={{ display: 'grid', gap: 16 }}>
+          <SeletorMolduras
+            selecionadaId={molduraId}
+            disabled={enviando}
+            onSelect={(moldura) => void handleSelecionarMoldura(moldura)}
+          />
+          <CabineCameraLivre onComplete={(fotos) => void handleFotosCompletas(fotos)} />
+        </div>
       )}
 
       {confirmacao && (
         <div style={{ display: 'grid', gap: 12, justifyItems: 'center' }}>
+          <SeletorMolduras
+            selecionadaId={molduraId}
+            disabled={montando || enviando}
+            onSelect={(moldura) => void handleSelecionarMoldura(moldura)}
+          />
+
           <img
             src={confirmacao.previewUrl}
             alt="Prévia da tirinha 50x150mm"
@@ -92,14 +133,14 @@ export default function App() {
           <div style={{ display: 'flex', gap: 8 }}>
             <button
               type="button"
-              disabled={enviando}
+              disabled={enviando || montando}
               onClick={() => setConfirmacao(null)}
             >
               Refazer fotos
             </button>
             <button
               type="button"
-              disabled={enviando}
+              disabled={enviando || montando}
               onClick={() => void confirmarEImprimir()}
             >
               {enviando ? 'Enviando...' : 'Confirmar e imprimir'}
