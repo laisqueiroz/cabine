@@ -25,7 +25,7 @@ export const SLOTS: [SlotConfig, SlotConfig, SlotConfig] = [
 const BASE = import.meta.env.BASE_URL || '/';
 
 export const MOLDURAS: MolduraOption[] = [
-  { id: 'm1', nome: 'Clássica Natal', url: `${BASE}molduras/moldura-1.png` },
+  { id: 'm1', nome: 'Clássica Natal', url: `./public/molduras/moldura-1.png` },
   { id: 'm2', nome: 'Pinheiros', url: `${BASE}molduras/moldura-2.png` },
   { id: 'm3', nome: 'Dourada', url: `${BASE}molduras/moldura-3.png` },
   { id: 'm4', nome: 'Neve', url: `${BASE}molduras/moldura-4.png` },
