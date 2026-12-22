@@ -10,9 +10,9 @@ export const STRIP_WIDTH = 591;
 export const STRIP_HEIGHT = 1772;
 
 export const SLOTS: [SlotConfig, SlotConfig, SlotConfig] = [
-  { x: 40, y: 80, w: 511, h: 480 },
-  { x: 40, y: 590, w: 511, h: 480 },
-  { x: 40, y: 1100, w: 511, h: 480 },
+  { x: 40, y: 80,  w: 511, h: 390 }, 
+  { x: 40, y: 500, w: 511, h: 390 }, 
+  { x: 40, y: 920, w: 511, h: 390 },
 ];
 
 function carregarImagem(src: string): Promise<HTMLImageElement> {
