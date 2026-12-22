@@ -43,7 +43,7 @@ function carregarImagem(src: string): Promise<HTMLImageElement> {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => resolve(img);
-    img.onerror = reject;
+    img.onerror = () => reject(new Error(`Falha ao carregar imagem: ${src}`));
     img.src = src;
   });
 }
