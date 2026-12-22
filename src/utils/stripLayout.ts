@@ -5,6 +5,23 @@ export interface SlotConfig {
   h: number;
 }
 
+export interface MolduraOption {
+  id: string;
+  nome: string;
+  url?: string;
+}
+
+const BASE = import.meta.env.BASE_URL || '/';
+
+export const MOLDURAS: MolduraOption[] = [
+  { id: 'm1', nome: 'Clássica Natal - Vermelha', url: `${BASE}molduras/moldura-1.png` },
+  { id: 'm2', nome: 'Clássica Natal - Verde', url: `${BASE}molduras/moldura-2.png` },
+  { id: 'm3', nome: 'Clássica Natal - Branca', url: `${BASE}molduras/moldura-3.png` },
+  { id: 'm4', nome: 'Pinheiro e Decoração', url: `${BASE}molduras/moldura-4.png` },
+  { id: 'm5', nome: 'Simples - Branca', url: `${BASE}molduras/moldura-5.png` },
+  { id: 'none', nome: 'Sem moldura' },
+];
+
 // 50x150 mm em 300 DPI
 export const STRIP_WIDTH = 591;
 export const STRIP_HEIGHT = 1772;
