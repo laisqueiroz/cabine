@@ -11,25 +11,26 @@ export interface MolduraOption {
   url?: string;
 }
 
-const BASE = import.meta.env.BASE_URL || '/';
-
-export const MOLDURAS: MolduraOption[] = [
-  { id: 'm1', nome: 'Clássica Natal - Vermelha', url: `${BASE}molduras/moldura-1.png` },
-  { id: 'm2', nome: 'Clássica Natal - Verde', url: `${BASE}molduras/moldura-2.png` },
-  { id: 'm3', nome: 'Clássica Natal - Branca', url: `${BASE}molduras/moldura-3.png` },
-  { id: 'm4', nome: 'Pinheiro e Decoração', url: `${BASE}molduras/moldura-4.png` },
-  { id: 'm5', nome: 'Simples - Branca', url: `${BASE}molduras/moldura-5.png` },
-  { id: 'none', nome: 'Sem moldura' },
-];
-
 // 50x150 mm em 300 DPI
 export const STRIP_WIDTH = 591;
 export const STRIP_HEIGHT = 1772;
 
+// 3 fotos de 390px de altura, deixando área livre na base (1300..1772) para a moldura[cite: 4]
 export const SLOTS: [SlotConfig, SlotConfig, SlotConfig] = [
-  { x: 40, y: 80,  w: 511, h: 390 }, 
-  { x: 40, y: 500, w: 511, h: 390 }, 
-  { x: 40, y: 920, w: 511, h: 390 },
+  { x: 40, y: 70, w: 511, h: 390 },
+  { x: 40, y: 490, w: 511, h: 390 },
+  { x: 40, y: 910, w: 511, h: 390 },
+];
+
+const BASE = import.meta.env.BASE_URL || '/';
+
+export const MOLDURAS: MolduraOption[] = [
+  { id: 'm1', nome: 'Clássica Natal', url: `${BASE}molduras/moldura-1.png` },
+  { id: 'm2', nome: 'Pinheiros', url: `${BASE}molduras/moldura-2.png` },
+  { id: 'm3', nome: 'Dourada', url: `${BASE}molduras/moldura-3.png` },
+  { id: 'm4', nome: 'Neve', url: `${BASE}molduras/moldura-4.png` },
+  { id: 'm5', nome: 'Minimalista', url: `${BASE}molduras/moldura-5.png` },
+  { id: 'none', nome: 'Sem moldura' },
 ];
 
 function carregarImagem(src: string): Promise<HTMLImageElement> {
@@ -98,7 +99,7 @@ export async function montarTirinha(
     ctx.fillStyle = '#991B1B';
     ctx.font = 'bold 34px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('Natal 2026', STRIP_WIDTH / 2, 1665);
+    ctx.fillText('Natal 2026', STRIP_WIDTH / 2, 1550);
   }
 
   const previewUrl = canvas.toDataURL('image/png');
