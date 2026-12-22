@@ -22,14 +22,19 @@ export const SLOTS: [SlotConfig, SlotConfig, SlotConfig] = [
   { x: 40, y: 910, w: 511, h: 390 },
 ];
 
-const BASE = import.meta.env.BASE_URL || '/';
+import { supabase } from '../lib/supabase';
+
+function urlMolduraSupabase(arquivo: string): string | undefined {
+  if (!supabase) return undefined;
+  return supabase.storage.from('molduras').getPublicUrl(arquivo).data.publicUrl;
+}
 
 export const MOLDURAS: MolduraOption[] = [
-  { id: 'm1', nome: 'Clássica Natal', url: `./public/molduras/moldura-1.png` },
-  { id: 'm2', nome: 'Pinheiros', url: `${BASE}molduras/moldura-2.png` },
-  { id: 'm3', nome: 'Dourada', url: `${BASE}molduras/moldura-3.png` },
-  { id: 'm4', nome: 'Neve', url: `${BASE}molduras/moldura-4.png` },
-  { id: 'm5', nome: 'Minimalista', url: `${BASE}molduras/moldura-5.png` },
+  { id: 'm1', nome: 'Clássica Natal', url: urlMolduraSupabase('moldura-1.png') },
+  { id: 'm2', nome: 'Pinheiros', url: urlMolduraSupabase('moldura-2.png') },
+  { id: 'm3', nome: 'Dourada', url: urlMolduraSupabase('moldura-3.png') },
+  { id: 'm4', nome: 'Neve', url: urlMolduraSupabase('moldura-4.png') },
+  { id: 'm5', nome: 'Minimalista', url: urlMolduraSupabase('moldura-5.png') },
   { id: 'none', nome: 'Sem moldura' },
 ];
 
