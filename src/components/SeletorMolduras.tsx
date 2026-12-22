@@ -16,7 +16,7 @@ export function SeletorMolduras({
       style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-        gap: 8,
+        gap: 10,
         width: '100%',
       }}
     >
@@ -30,14 +30,15 @@ export function SeletorMolduras({
             onClick={() => onSelect(moldura)}
             style={{
               display: 'grid',
-              gap: 4,
-              padding: 6,
-              borderRadius: 8,
+              gap: 6,
+              padding: 8,
+              borderRadius: 12,
               cursor: disabled ? 'not-allowed' : 'pointer',
-              background: ativa ? '#FEF2F2' : '#FFFFFF',
-              border: ativa ? '2px solid #991B1B' : '1px solid #D1D5DB',
+              background: ativa ? 'rgba(220, 38, 38, 0.18)' : 'rgba(255, 255, 255, 0.04)',
+              border: ativa ? '2px solid #FBBF24' : '1px solid rgba(255, 255, 255, 0.12)',
               alignItems: 'center',
               justifyItems: 'center',
+              transition: 'transform 140ms ease, border-color 140ms ease',
             }}
           >
             {moldura.url ? (
@@ -46,25 +47,25 @@ export function SeletorMolduras({
                 alt={moldura.nome}
                 loading="lazy"
                 style={{
-                  width: 44,
-                  height: 132,
-                  objectFit: 'cover',
-                  borderRadius: 4,
-                  background: '#F3F4F6',
+                  width: 48,
+                  height: 144,
+                  objectFit: 'contain',
+                  borderRadius: 6,
+                  background: '#FFFFFF',
                 }}
               />
             ) : (
               <div
                 style={{
-                  width: 44,
-                  height: 132,
-                  borderRadius: 4,
-                  border: '1px dashed #9CA3AF',
+                  width: 48,
+                  height: 144,
+                  borderRadius: 6,
+                  border: '1px dashed rgba(255,255,255,0.35)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   fontSize: 10,
-                  color: '#6B7280',
+                  color: '#D1D5DB',
                   padding: 4,
                   textAlign: 'center',
                 }}
@@ -76,7 +77,7 @@ export function SeletorMolduras({
               style={{
                 fontSize: 11,
                 fontWeight: ativa ? 700 : 500,
-                color: ativa ? '#991B1B' : '#111827',
+                color: ativa ? '#FDE68A' : '#E5E7EB',
                 lineHeight: 1.2,
               }}
             >
