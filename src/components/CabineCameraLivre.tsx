@@ -1,172 +1,291 @@
 import { useEffect, useRef, useState } from 'react';
-import { SLOTS } from '../utils/stripLayout';
 
-interface Props {
-  onComplete: (fotos: [string, string, string]) => void;
+interface CabineCameraLivreProps {
+  photoCount: 2 | 3;
+  onComplete: (fotos: string[]) => void;
 }
 
-export function CabineCameraLivre({ onComplete }: Props) {
+export function CabineCameraLivre({ photoCount, onComplete }: CabineCameraLivreProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const [fotos, setFotos] = useState<(string | null)[]>([null, null, null]);
-  const [slotAtivo, setSlotAtivo] = useState<number>(0);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+
+  const [fotos, setFotos] = useState<string[]>([]);
   const [erroCamera, setErroCamera] = useState<string | null>(null);
+  const [flash, setFlash] = useState(false);
+
+  // Reseta a captura se o usuário trocar entre Tirinha (3) e Dupla 70x70 (2)
+  useEffect(() => {
+    setFotos([]);
+  }, [photoCount]);
 
   useEffect(() => {
-    let stream: MediaStream | null = null;
+    let ativo = true;
 
     async function iniciarCamera() {
+      setErroCamera(null);
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
+        const stream = await navigator.mediaDevices.getUserMedia({
           video: {
             facingMode: 'user',
             width: { ideal: 1280 },
-            height: { ideal: 720 },
+            height: { ideal: 1280 },
           },
           audio: false,
         });
 
+        if (!ativo) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+
+        streamRef.current = stream;
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
           await videoRef.current.play();
         }
-      } catch {
-        setErroCamera('Não foi possível acessar a câmera. Permita o acesso no navegador.');
+      } catch (err) {
+        console.error(err);
+        if (ativo) {
+          setErroCamera('Não foi possível acessar a câmera. Verifique a permissão do navegador.');
+        }
       }
     }
 
     void iniciarCamera();
 
     return () => {
-      stream?.getTracks().forEach((track) => track.stop());
+      ativo = false;
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
     };
   }, []);
 
-  function capturarSlot() {
+  function capturarFrame(): string | null {
     const video = videoRef.current;
-    if (!video || !video.videoWidth || !video.videoHeight) return;
+    const canvas = canvasRef.current;
+    if (!video || !canvas || video.videoWidth === 0 || video.videoHeight === 0) {
+      return null;
+    }
 
-    const slot = SLOTS[slotAtivo];
-    const targetRatio = slot.w / slot.h;
-    const vw = video.videoWidth;
-    const vh = video.videoHeight;
-    const videoRatio = vw / vh;
+    const targetRatio = photoCount === 2 ? 1 : 511 / 390;
+    const srcW = video.videoWidth;
+    const srcH = video.videoHeight;
+    const srcRatio = srcW / srcH;
 
+    // Recorta o vídeo na proporção exata do slot antes de salvar
     let sx = 0;
     let sy = 0;
-    let sw = vw;
-    let sh = vh;
+    let sw = srcW;
+    let sh = srcH;
 
-    if (videoRatio > targetRatio) {
-      sw = vh * targetRatio;
-      sx = (vw - sw) / 2;
+    if (srcRatio > targetRatio) {
+      sw = srcH * targetRatio;
+      sx = (srcW - sw) / 2;
     } else {
-      sh = vw / targetRatio;
-      sy = (vh - sh) / 2;
+      sh = srcW / targetRatio;
+      sy = (srcH - sh) / 2;
     }
 
-    const canvas = document.createElement('canvas');
-    canvas.width = slot.w;
-    canvas.height = slot.h;
+    const outW = photoCount === 2 ? 1080 : 1022;
+    const outH = Math.round(outW / targetRatio);
+
+    canvas.width = outW;
+    canvas.height = outH;
 
     const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    if (!ctx) return null;
 
-    ctx.translate(canvas.width, 0);
+    // Espelha horizontalmente para combinar com o preview frontal
+    ctx.translate(outW, 0);
     ctx.scale(-1, 1);
-    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, slot.w, slot.h);
+    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, outW, outH);
 
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
-    const proximoEstado = fotos.map((f, idx) => (idx === slotAtivo ? dataUrl : f));
-    setFotos(proximoEstado);
+    return canvas.toDataURL('image/jpeg', 0.92);
+  }
 
-    const proximoVazio = proximoEstado.findIndex((f, idx) => idx !== slotAtivo && f === null);
-    if (proximoVazio !== -1) {
-      setSlotAtivo(proximoVazio);
+  function tirarFotoManual() {
+    if (fotos.length >= photoCount || erroCamera) return;
+
+    const dataUrl = capturarFrame();
+    if (!dataUrl) {
+      setErroCamera('Não foi possível capturar o frame da câmera. Tente novamente.');
+      return;
+    }
+
+    setFlash(true);
+    window.setTimeout(() => setFlash(false), 140);
+
+    const atualizadas = [...fotos, dataUrl];
+    setFotos(atualizadas);
+
+    if (atualizadas.length === photoCount) {
+      onComplete(atualizadas);
     }
   }
 
-  if (erroCamera) {
-    return <p>{erroCamera}</p>;
+  function limparFotos() {
+    setFotos([]);
   }
 
-  const slotAtual = SLOTS[slotAtivo];
-  const todasProntas = fotos.every((f): f is string => f !== null);
+  function removerUltimaFoto() {
+    setFotos((prev) => prev.slice(0, -1));
+  }
+
+  const aspectSlot = photoCount === 2 ? '1 / 1' : '511 / 390';
+  const fotoAtual = Math.min(fotos.length + 1, photoCount);
 
   return (
-    <div style={{ maxWidth: 420, margin: '0 auto', display: 'grid', gap: 12 }}>
-      <div>
-        <strong>Foto {slotAtivo + 1} de 3</strong> — tire no seu tempo
+    <div style={{ display: 'grid', gap: 12 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13 }}>
+        <span style={{ color: '#FBBF24', fontWeight: 600 }}>
+          {photoCount === 2 ? 'Enquadramento 1:1 (70×70 mm)' : 'Enquadramento da tirinha (50×150 mm)'}
+        </span>
+        <span style={{ color: '#D1D5DB' }}>
+          {fotos.length}/{photoCount} feitas
+        </span>
       </div>
 
       <div
         style={{
           position: 'relative',
-          width: '100%',
-          aspectRatio: `${slotAtual.w} / ${slotAtual.h}`,
+          borderRadius: 16,
           overflow: 'hidden',
-          borderRadius: 12,
-          background: '#111',
+          background: '#000',
+          aspectRatio: aspectSlot,
+          width: '100%',
+          border: '1px solid rgba(251, 191, 36, 0.25)',
         }}
       >
-        <video
-          ref={videoRef}
-          playsInline
-          muted
-          style={{
-            width: '100%',
-            height: '100%',
-            objectFit: 'cover',
-            transform: 'scaleX(-1)',
-          }}
-        />
-        <div
-          style={{
-            position: 'absolute',
-            inset: '8%',
-            border: '1px dashed rgba(255, 255, 255, 0.7)',
-            borderRadius: 8,
-            pointerEvents: 'none',
-          }}
-        />
-      </div>
-
-      <button type="button" onClick={capturarSlot}>
-        {fotos[slotAtivo] ? `Refazer foto ${slotAtivo + 1}` : `Tirar foto ${slotAtivo + 1}`}
-      </button>
-
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-        {fotos.map((src, idx) => (
-          <button
-            key={idx}
-            type="button"
-            onClick={() => setSlotAtivo(idx)}
+        {erroCamera ? (
+          <div style={{ padding: 20, textAlign: 'center', color: '#FECACA', fontSize: 14 }}>
+            {erroCamera}
+          </div>
+        ) : (
+          <video
+            ref={videoRef}
+            playsInline
+            muted
             style={{
-              aspectRatio: `${SLOTS[idx].w} / ${SLOTS[idx].h}`,
-              padding: 0,
-              overflow: 'hidden',
-              border: idx === slotAtivo ? '2px solid #b91c1c' : '1px solid #ccc',
-              borderRadius: 8,
-              background: '#f3f4f6',
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              transform: 'scaleX(-1)',
+              display: 'block',
             }}
-          >
-            {src ? (
-              <img
-                src={src}
-                alt={`Foto ${idx + 1}`}
-                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-              />
-            ) : (
-              <span>Slot {idx + 1}</span>
-            )}
-          </button>
-        ))}
+          />
+        )}
+
+        {flash && (
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              background: '#FFFFFF',
+              opacity: 0.75,
+              pointerEvents: 'none',
+            }}
+          />
+        )}
       </div>
 
-      {todasProntas && (
-        <button type="button" onClick={() => onComplete(fotos as [string, string, string])}>
-          Montar moldura e confirmar
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: `repeat(${photoCount}, minmax(0, 1fr))`,
+          gap: 8,
+        }}
+      >
+        {Array.from({ length: photoCount }).map((_, idx) => {
+          const foto = fotos[idx];
+          return (
+            <div
+              key={idx}
+              style={{
+                aspectRatio: aspectSlot,
+                borderRadius: 10,
+                overflow: 'hidden',
+                border: foto ? '2px solid #FBBF24' : '1px dashed rgba(255,255,255,0.25)',
+                background: 'rgba(255,255,255,0.04)',
+                display: 'grid',
+                placeItems: 'center',
+                fontSize: 12,
+                color: '#9CA3AF',
+              }}
+            >
+              {foto ? (
+                <img
+                  src={foto}
+                  alt={`Foto ${idx + 1}`}
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                />
+              ) : (
+                `Foto ${idx + 1}`
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      <div style={{ display: 'flex', gap: 8 }}>
+        {fotos.length > 0 && (
+          <>
+            <button
+              type="button"
+              onClick={removerUltimaFoto}
+              style={{
+                padding: '12px 12px',
+                borderRadius: 12,
+                border: '1px solid rgba(255,255,255,0.2)',
+                background: 'rgba(255,255,255,0.07)',
+                color: '#F9FAFB',
+                fontWeight: 600,
+                fontSize: 13,
+                cursor: 'pointer',
+              }}
+            >
+              Desfazer
+            </button>
+            <button
+              type="button"
+              onClick={limparFotos}
+              style={{
+                padding: '12px 12px',
+                borderRadius: 12,
+                border: '1px solid rgba(255,255,255,0.2)',
+                background: 'rgba(255,255,255,0.07)',
+                color: '#F9FAFB',
+                fontWeight: 600,
+                fontSize: 13,
+                cursor: 'pointer',
+              }}
+            >
+              Limpar
+            </button>
+          </>
+        )}
+
+        <button
+          type="button"
+          disabled={Boolean(erroCamera)}
+          onClick={tirarFotoManual}
+          style={{
+            flex: 1,
+            padding: '13px 16px',
+            borderRadius: 12,
+            border: 'none',
+            background: 'linear-gradient(135deg, #DC2626 0%, #991B1B 100%)',
+            color: '#FFFFFF',
+            fontWeight: 700,
+            fontSize: 14,
+            cursor: erroCamera ? 'not-allowed' : 'pointer',
+          }}
+        >
+          Tirar foto {fotoAtual} de {photoCount}
         </button>
-      )}
+      </div>
+
+      <canvas ref={canvasRef} style={{ display: 'none' }} />
     </div>
   );
 }
