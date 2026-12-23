@@ -1,27 +1,38 @@
-import { MOLDURAS, type MolduraOption } from '../utils/stripLayout';
+import { MOLDURAS, type LayoutModo, type MolduraOption } from '../utils/stripLayout';
 
 interface SeletorMoldurasProps {
+  layout: LayoutModo;
+  opcoes?: MolduraOption[];
   selecionadaId: string;
   disabled?: boolean;
   onSelect: (moldura: MolduraOption) => void;
 }
 
 export function SeletorMolduras({
+  layout,
+  opcoes,
   selecionadaId,
   disabled = false,
   onSelect,
 }: SeletorMoldurasProps) {
+  const lista = (opcoes ?? MOLDURAS).filter((m) => m.layouts.includes(layout));
+
+  const isDupla70 = layout === 'dupla70';
+  const aspectRatio = isDupla70 ? '3 / 2' : '591 / 1772';
+  const columns = isDupla70 ? 'repeat(2, minmax(0, 1fr))' : 'repeat(3, minmax(0, 1fr))';
+
   return (
     <div
       style={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+        gridTemplateColumns: columns,
         gap: 10,
         width: '100%',
       }}
     >
-      {MOLDURAS.map((moldura) => {
+      {lista.map((moldura) => {
         const ativa = moldura.id === selecionadaId;
+
         return (
           <button
             key={moldura.id}
@@ -47,8 +58,10 @@ export function SeletorMolduras({
                 alt={moldura.nome}
                 loading="lazy"
                 style={{
-                  width: 48,
-                  height: 144,
+                  width: isDupla70 ? '100%' : 56,
+                  maxWidth: '100%',
+                  aspectRatio,
+                  height: 'auto',
                   objectFit: 'contain',
                   borderRadius: 6,
                   background: '#FFFFFF',
@@ -57,8 +70,9 @@ export function SeletorMolduras({
             ) : (
               <div
                 style={{
-                  width: 48,
-                  height: 144,
+                  width: isDupla70 ? '100%' : 56,
+                  maxWidth: '100%',
+                  aspectRatio,
                   borderRadius: 6,
                   border: '1px dashed rgba(255,255,255,0.35)',
                   display: 'flex',
@@ -73,12 +87,14 @@ export function SeletorMolduras({
                 Sem moldura
               </div>
             )}
+
             <span
               style={{
                 fontSize: 11,
                 fontWeight: ativa ? 700 : 500,
                 color: ativa ? '#FDE68A' : '#E5E7EB',
                 lineHeight: 1.2,
+                textAlign: 'center',
               }}
             >
               {moldura.nome}
