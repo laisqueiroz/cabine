@@ -1,27 +1,40 @@
 import { useRef, useState } from 'react';
 import { CabineCameraLivre } from './components/CabineCameraLivre';
 import { SeletorMolduras } from './components/SeletorMolduras';
-import { MOLDURAS, montarTirinha, type MolduraOption } from './utils/stripLayout';
+import {
+  LAYOUTS,
+  MOLDURAS,
+  montarLayout,
+  type LayoutModo,
+  type MolduraOption,
+} from './utils/stripLayout';
 import { supabase } from './lib/supabase';
 
 interface ConfirmacaoState {
-  fotos: [string, string, string];
+  layout: LayoutModo;
+  fotos: string[];
   previewUrl: string;
   blob: Blob;
 }
 
 export default function App() {
-  const [molduraId, setMolduraId] = useState<string>(MOLDURAS[0].id);
+  const [layout, setLayout] = useState<LayoutModo>('tirinha');
+  const [molduraId, setMolduraId] = useState<string>(LAYOUTS.tirinha.defaultMolduraId);
   const [confirmacao, setConfirmacao] = useState<ConfirmacaoState | null>(null);
   const [montando, setMontando] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [mensagem, setMensagem] = useState<{ tipo: 'ok' | 'erro'; texto: string } | null>(null);
 
   const renderSeqRef = useRef(0);
-  const molduraAtual = MOLDURAS.find((m) => m.id === molduraId) ?? MOLDURAS[0];
+
+  const layoutConfig = LAYOUTS[layout];
+  const moldurasDoLayout = MOLDURAS.filter((m) => m.layouts.includes(layout));
+  const molduraAtual =
+    moldurasDoLayout.find((m) => m.id === molduraId) ?? moldurasDoLayout[0];
 
   async function renderizarComMoldura(
-    fotos: [string, string, string],
+    modo: LayoutModo,
+    fotos: string[],
     moldura: MolduraOption
   ) {
     const seq = ++renderSeqRef.current;
@@ -29,13 +42,13 @@ export default function App() {
     setMensagem(null);
 
     try {
-      const resultado = await montarTirinha(fotos, moldura.url);
+      const resultado = await montarLayout(modo, fotos, moldura.url);
       if (seq !== renderSeqRef.current) return;
-      setConfirmacao({ fotos, ...resultado });
+      setConfirmacao({ layout: modo, fotos, ...resultado });
     } catch (err) {
       if (seq !== renderSeqRef.current) return;
       console.error(err);
-      setMensagem({ tipo: 'erro', texto: 'Não foi possível montar a tirinha com essa moldura.' });
+      setMensagem({ tipo: 'erro', texto: 'Não foi possível montar a composição com essa moldura.' });
     } finally {
       if (seq === renderSeqRef.current) {
         setMontando(false);
@@ -43,8 +56,17 @@ export default function App() {
     }
   }
 
-  async function handleFotosCompletas(fotos: [string, string, string]) {
-    await renderizarComMoldura(fotos, molduraAtual);
+  function handleTrocarLayout(novoLayout: LayoutModo) {
+    if (novoLayout === layout || montando || enviando) return;
+    renderSeqRef.current += 1;
+    setLayout(novoLayout);
+    setMolduraId(LAYOUTS[novoLayout].defaultMolduraId);
+    setConfirmacao(null);
+    setMensagem(null);
+  }
+
+  async function handleFotosCompletas(fotos: string[]) {
+    await renderizarComMoldura(layout, fotos, molduraAtual);
   }
 
   async function handleSelecionarMoldura(moldura: MolduraOption) {
@@ -53,8 +75,9 @@ export default function App() {
       return;
     }
     if (moldura.id === molduraId) return;
+
     setMolduraId(moldura.id);
-    await renderizarComMoldura(confirmacao.fotos, moldura);
+    await renderizarComMoldura(confirmacao.layout, confirmacao.fotos, moldura);
   }
 
   async function confirmarEImprimir() {
@@ -64,7 +87,9 @@ export default function App() {
     setMensagem(null);
 
     try {
-      const fileName = `tirinha-${crypto.randomUUID()}.png`;
+      const prefixo = confirmacao.layout === 'dupla70' ? 'dupla70' : 'tirinha';
+      const fileName = `${prefixo}-${crypto.randomUUID()}.png`;
+
       const { error: uploadError } = await supabase.storage
         .from('tirinhas')
         .upload(fileName, confirmacao.blob, {
@@ -90,7 +115,10 @@ export default function App() {
       setConfirmacao(null);
       setMensagem({
         tipo: 'ok',
-        texto: 'Pronto! Sua tirinha foi enviada para a Epson L3250.',
+        texto:
+          confirmacao.layout === 'dupla70'
+            ? 'Pronto! Sua composição 70×70 mm entrou na fila de impressão.'
+            : 'Pronto! Sua tirinha 50×150 mm entrou na fila de impressão.',
       });
     } catch (err) {
       console.error(err);
@@ -115,7 +143,7 @@ export default function App() {
         padding: '20px 16px 36px',
       }}
     >
-      <main style={{ maxWidth: 520, margin: '0 auto', display: 'grid', gap: 18 }}>
+      <main style={{ maxWidth: 540, margin: '0 auto', display: 'grid', gap: 18 }}>
         <header
           style={{
             display: 'flex',
@@ -130,27 +158,19 @@ export default function App() {
         >
           <div>
             <p style={{ margin: 0, fontSize: 11, letterSpacing: '0.12em', textTransform: 'uppercase', color: '#FBBF24' }}>
-              Edição Especial • 50×150 mm
+              {layout === 'dupla70' ? 'Dupla 70×70 mm • 2 fotos' : 'Tirinha 50×150 mm • 3 fotos'}
             </p>
             <h1 style={{ margin: '2px 0 0', fontSize: 20, fontWeight: 700 }}>
-              Cabine de Fotos — Natal
+              Cabine de Fotos
             </h1>
           </div>
 
-          <div
-            style={{
-              display: 'flex',
-              gap: 6,
-              fontSize: 12,
-              fontWeight: 600,
-            }}
-          >
+          <div style={{ display: 'flex', gap: 6, fontSize: 12, fontWeight: 600 }}>
             <span
               style={{
                 padding: '6px 10px',
                 borderRadius: 999,
                 background: etapaAtual === 1 ? '#B91C1C' : 'rgba(255,255,255,0.1)',
-                color: '#fff',
               }}
             >
               1. Fotos
@@ -160,7 +180,6 @@ export default function App() {
                 padding: '6px 10px',
                 borderRadius: 999,
                 background: etapaAtual === 2 ? '#B91C1C' : 'rgba(255,255,255,0.1)',
-                color: '#fff',
               }}
             >
               2. Moldura
@@ -197,26 +216,74 @@ export default function App() {
               gap: 8,
             }}
           >
-            <strong style={{ fontSize: 15 }}>Aplicando moldura na sua tirinha...</strong>
+            <strong style={{ fontSize: 15 }}>Montando {layoutConfig.label}...</strong>
             <span style={{ fontSize: 13, color: '#D1D5DB' }}>Aguarde alguns segundos.</span>
           </div>
         )}
 
         {!confirmacao && !montando && (
-          <section
-            style={{
-              padding: 14,
-              borderRadius: 20,
-              background: 'rgba(255,255,255,0.04)',
-              border: '1px solid rgba(255,255,255,0.1)',
-              boxShadow: '0 18px 40px rgba(0,0,0,0.35)',
-            }}
-          >
-            <CabineCameraLivre onComplete={(fotos) => void handleFotosCompletas(fotos)} />
+          <section style={{ display: 'grid', gap: 14 }}>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: 10,
+                padding: 6,
+                borderRadius: 16,
+                background: 'rgba(255,255,255,0.04)',
+                border: '1px solid rgba(255,255,255,0.1)',
+              }}
+            >
+              {(['tirinha', 'dupla70'] as LayoutModo[]).map((modo) => {
+                const ativo = layout === modo;
+                return (
+                  <button
+                    key={modo}
+                    type="button"
+                    disabled={enviando}
+                    onClick={() => handleTrocarLayout(modo)}
+                    style={{
+                      padding: '12px 10px',
+                      borderRadius: 12,
+                      border: ativo ? '2px solid #FBBF24' : '1px solid transparent',
+                      background: ativo ? 'rgba(220, 38, 38, 0.24)' : 'transparent',
+                      color: ativo ? '#FDE68A' : '#E5E7EB',
+                      fontWeight: 700,
+                      fontSize: 13,
+                      cursor: enviando ? 'not-allowed' : 'pointer',
+                    }}
+                  >
+                    {modo === 'tirinha' ? 'Tirinha (3 fotos)' : 'Dupla 70×70 (2 fotos)'}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div
+              style={{
+                padding: 14,
+                borderRadius: 20,
+                background: 'rgba(255,255,255,0.04)',
+                border: '1px solid rgba(255,255,255,0.1)',
+                boxShadow: '0 18px 40px rgba(0,0,0,0.35)',
+              }}
+            >
+              <CabineCameraLivre
+                photoCount={layoutConfig.photoCount}
+                onComplete={(fotos) => void handleFotosCompletas(fotos)}
+              />
+            </div>
           </section>
         )}
 
-        {confirmacao && (
+        {confirmacao && (() => {
+          const moldurasConfirmacao = MOLDURAS.filter((m) =>
+            m.layouts.includes(confirmacao.layout)
+          );
+          const molduraConfirmacaoAtual =
+            moldurasConfirmacao.find((m) => m.id === molduraId) ?? moldurasConfirmacao[0];
+
+          return (
           <section style={{ display: 'grid', gap: 16 }}>
             <div
               style={{
@@ -230,10 +297,12 @@ export default function App() {
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
                 <strong style={{ fontSize: 14 }}>Escolha sua moldura</strong>
-                <span style={{ fontSize: 12, color: '#FBBF24' }}>{molduraAtual.nome}</span>
+                <span style={{ fontSize: 12, color: '#FBBF24' }}>{molduraConfirmacaoAtual.nome}</span>
               </div>
 
               <SeletorMolduras
+                layout={confirmacao.layout}
+                opcoes={moldurasDoLayout}
                 selecionadaId={molduraId}
                 disabled={montando || enviando}
                 onSelect={(moldura) => void handleSelecionarMoldura(moldura)}
@@ -253,9 +322,9 @@ export default function App() {
             >
               <img
                 src={confirmacao.previewUrl}
-                alt="Prévia da tirinha 50x150mm"
+                alt={`Prévia ${LAYOUTS[confirmacao.layout].label}`}
                 style={{
-                  width: 'min(260px, 72vw)',
+                  width: confirmacao.layout === 'dupla70' ? 'min(440px, 92vw)' : 'min(260px, 72vw)',
                   height: 'auto',
                   objectFit: 'contain',
                   borderRadius: 10,
@@ -314,7 +383,8 @@ export default function App() {
               </div>
             </div>
           </section>
-        )}
+          );
+        })()}
       </main>
     </div>
   );
